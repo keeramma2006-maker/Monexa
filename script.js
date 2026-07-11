@@ -1,8 +1,9 @@
-let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+// ===============================
+// MONEXA v2
+// Part 1/5
+// ===============================
 
-let balance = 0;
-let totalIncome = 0;
-let totalExpense = 0;
+let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
 
 const months = [
     "January",
@@ -20,23 +21,34 @@ const months = [
 ];
 
 function saveTransactions() {
-    localStorage.setItem("transactions", JSON.stringify(transactions));
+
+    localStorage.setItem(
+        "transactions",
+        JSON.stringify(transactions)
+    );
+
 }
 
 function updateDashboard() {
 
-    balance = 0;
-    totalIncome = 0;
-    totalExpense = 0;
+    let balance = 0;
+    let income = 0;
+    let expense = 0;
 
-    transactions.forEach(t => {
+    transactions.forEach(transaction => {
 
-        if (t.type === "income") {
-            balance += Number(t.amount);
-            totalIncome += Number(t.amount);
-        } else {
-            balance -= Number(t.amount);
-            totalExpense += Number(t.amount);
+        if (transaction.type === "income") {
+
+            balance += Number(transaction.amount);
+            income += Number(transaction.amount);
+
+        }
+
+        else {
+
+            balance -= Number(transaction.amount);
+            expense += Number(transaction.amount);
+
         }
 
     });
@@ -45,10 +57,10 @@ function updateDashboard() {
         "₹" + balance.toLocaleString("en-IN");
 
     document.getElementById("income").innerHTML =
-        "₹" + totalIncome.toLocaleString("en-IN");
+        "₹" + income.toLocaleString("en-IN");
 
     document.getElementById("expense").innerHTML =
-        "₹" + totalExpense.toLocaleString("en-IN");
+        "₹" + expense.toLocaleString("en-IN");
 
 }
 
@@ -71,7 +83,7 @@ function addTransaction() {
 
     }
 
-    transactions.push({
+    const transaction = {
 
         id: Date.now(),
 
@@ -83,7 +95,9 @@ function addTransaction() {
 
         date: new Date().toISOString()
 
-    });
+    };
+
+    transactions.push(transaction);
 
     saveTransactions();
 
@@ -94,116 +108,115 @@ function addTransaction() {
     document.getElementById("amount").value = "";
 
 }
-
 function renderTransactions() {
 
-    const history =
-        document.getElementById("history");
+    const history = document.getElementById("history");
 
     history.innerHTML = "";
 
     updateDashboard();
 
-    const grouped = {};
+    const groupedTransactions = {};
+
+    transactions.sort((a, b) => {
+
+        return new Date(b.date) - new Date(a.date);
+
+    });
 
     transactions.forEach(transaction => {
 
-        const d = new Date(transaction.date);
+        const currentDate = new Date(transaction.date);
 
         const monthYear =
-            months[d.getMonth()] +
+            months[currentDate.getMonth()] +
             " " +
-            d.getFullYear();
+            currentDate.getFullYear();
 
-        if (!grouped[monthYear]) {
+        if (!groupedTransactions[monthYear]) {
 
-            grouped[monthYear] = [];
+            groupedTransactions[monthYear] = [];
 
         }
 
-        grouped[monthYear].push(transaction);
+        groupedTransactions[monthYear].push(transaction);
 
     });
 
-    const keys = Object.keys(grouped);
+    Object.keys(groupedTransactions).forEach(month => {
 
-    keys.sort((a, b) => {
+        const section = document.createElement("div");
 
-        const da = new Date(grouped[a][0].date);
+        const heading = document.createElement("h3");
 
-        const db = new Date(grouped[b][0].date);
+        heading.className = "month-heading";
 
-        return db - da;
+        heading.innerText = month;
 
-    });
+        section.appendChild(heading);
 
-    keys.forEach(month => {
+        const list = document.createElement("ul");
 
-        const section =
-            document.createElement("div");
+        list.className = "month-list";
 
-        section.innerHTML =
-            `<h3 class="month-heading">${month}</h3>`;
+        groupedTransactions[month].forEach(transaction => {
 
-        const ul =
-            document.createElement("ul");
-
-        ul.className = "month-list";
-
-        grouped[month]
-
-        .sort((a, b) =>
-            new Date(b.date) -
-            new Date(a.date)
-        )
-
-        .forEach(transaction => {
-
-            ul.appendChild(
-                createTransactionCard(transaction)
-            );
+            list.appendChild(createTransaction(transaction));
 
         });
 
-        section.appendChild(ul);
+        section.appendChild(list);
 
         history.appendChild(section);
 
     });
 
 }
-function createTransactionCard(transaction) {
+
+function createTransaction(transaction) {
 
     const li = document.createElement("li");
 
     li.className = "transaction " + transaction.type;
 
-    li.dataset.id = transaction.id;
+    const currentDate = new Date(transaction.date);
 
-    const d = new Date(transaction.date);
+    const date = currentDate.toLocaleDateString(
+        "en-IN",
+        {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        }
+    );
 
-    const date = d.toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
-    });
+    const time = currentDate.toLocaleTimeString(
+        "en-IN",
+        {
+            hour: "2-digit",
+            minute: "2-digit"
+        }
+    );
 
-    const time = d.toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit"
-    });
-
-    const sign = transaction.type === "income" ? "+" : "-";
+    const sign =
+        transaction.type === "income"
+            ? "+"
+            : "-";
 
     li.innerHTML = `
+
         <div class="left">
 
             <span class="reason">
+
                 ${transaction.reason}
+
             </span>
 
             <span class="datetime">
+
                 ${date} • ${time}
+
             </span>
 
         </div>
@@ -211,35 +224,55 @@ function createTransactionCard(transaction) {
         <div class="right">
 
             <span class="amount">
+
                 ${sign} ₹${Number(transaction.amount).toLocaleString("en-IN")}
+
             </span>
 
             <div class="buttons">
 
-                <button class="edit-btn"
+                <button
+                    class="edit-btn"
                     onclick="editTransaction(${transaction.id})">
+
                     ✏️
+
                 </button>
 
-                <button class="delete-btn"
+                <button
+                    class="delete-btn"
                     onclick="deleteTransaction(${transaction.id})">
+
                     🗑️
+
                 </button>
 
             </div>
 
         </div>
+
     `;
 
     return li;
 
 }
-
 function deleteTransaction(id) {
 
-    if (!confirm("Delete this transaction?")) return;
+    const confirmDelete = confirm(
+        "Are you sure you want to delete this transaction?"
+    );
 
-    transactions = transactions.filter(t => t.id != id);
+    if (!confirmDelete) {
+
+        return;
+
+    }
+
+    transactions = transactions.filter(transaction => {
+
+        return transaction.id !== id;
+
+    });
 
     saveTransactions();
 
@@ -249,9 +282,17 @@ function deleteTransaction(id) {
 
 function editTransaction(id) {
 
-    const transaction = transactions.find(t => t.id == id);
+    const transaction = transactions.find(transaction => {
 
-    if (!transaction) return;
+        return transaction.id === id;
+
+    });
+
+    if (!transaction) {
+
+        return;
+
+    }
 
     document.getElementById("reason").value =
         transaction.reason;
@@ -262,7 +303,11 @@ function editTransaction(id) {
     document.getElementById("type").value =
         transaction.type;
 
-    transactions = transactions.filter(t => t.id != id);
+    transactions = transactions.filter(transaction => {
+
+        return transaction.id !== id;
+
+    });
 
     saveTransactions();
 
@@ -270,8 +315,268 @@ function editTransaction(id) {
 
 }
 
-window.onload = function () {
+function clearInputs() {
+
+    document.getElementById("reason").value = "";
+
+    document.getElementById("amount").value = "";
+
+    document.getElementById("type").value = "income";
+
+}
+
+function getBalance() {
+
+    let balance = 0;
+
+    transactions.forEach(transaction => {
+
+        if (transaction.type === "income") {
+
+            balance += Number(transaction.amount);
+
+        }
+
+        else {
+
+            balance -= Number(transaction.amount);
+
+        }
+
+    });
+
+    return balance;
+
+}
+
+function getIncome() {
+
+    let income = 0;
+
+    transactions.forEach(transaction => {
+
+        if (transaction.type === "income") {
+
+            income += Number(transaction.amount);
+
+        }
+
+    });
+
+    return income;
+
+}
+
+function getExpense() {
+
+    let expense = 0;
+
+    transactions.forEach(transaction => {
+
+        if (transaction.type === "expense") {
+
+            expense += Number(transaction.amount);
+
+        }
+
+    });
+
+    return expense;
+
+}
+function showEmptyMessage() {
+
+    const history = document.getElementById("history");
+
+    if (transactions.length === 0) {
+
+        history.innerHTML = `
+
+            <div class="empty-history">
+
+                <h3>No Transactions Yet</h3>
+
+                <p>Add your first transaction to get started.</p>
+
+            </div>
+
+        `;
+
+    }
+
+}
+
+function sortTransactions() {
+
+    transactions.sort((a, b) => {
+
+        return new Date(b.date) - new Date(a.date);
+
+    });
+
+}
+
+function loadTransactions() {
+
+    const savedTransactions = localStorage.getItem("transactions");
+
+    if (savedTransactions) {
+
+        transactions = JSON.parse(savedTransactions);
+
+    }
+
+    else {
+
+        transactions = [];
+
+    }
+
+    sortTransactions();
 
     renderTransactions();
 
+    showEmptyMessage();
+
+}
+
+function resetApplication() {
+
+    const confirmReset = confirm(
+
+        "This will permanently delete all your transactions.\n\nContinue?"
+
+    );
+
+    if (!confirmReset) {
+
+        return;
+
+    }
+
+    transactions = [];
+
+    saveTransactions();
+
+    renderTransactions();
+
+    showEmptyMessage();
+
+}
+
+window.addEventListener("storage", function () {
+
+    loadTransactions();
+
+});
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    loadTransactions();
+
+});
+// ======================================
+// MONEXA v2
+// Part 5/5
+// Final Initialization & Safety Checks
+// ======================================
+
+function migrateOldTransactions() {
+
+    let updated = false;
+
+    transactions.forEach(transaction => {
+
+        if (!transaction.id) {
+
+            transaction.id = Date.now() + Math.floor(Math.random() * 100000);
+
+            updated = true;
+
+        }
+
+        if (!transaction.date) {
+
+            transaction.date = new Date().toISOString();
+
+            updated = true;
+
+        }
+
+    });
+
+    if (updated) {
+
+        saveTransactions();
+
+    }
+
+}
+
+function validateTransactions() {
+
+    transactions = transactions.filter(transaction => {
+
+        return (
+
+            transaction.reason &&
+            transaction.amount > 0 &&
+            (transaction.type === "income" ||
+             transaction.type === "expense")
+
+        );
+
+    });
+
+}
+
+function initializeApp() {
+
+    try {
+
+        const storedData =
+            localStorage.getItem("transactions");
+
+        if (storedData) {
+
+            transactions = JSON.parse(storedData);
+
+        }
+
+        else {
+
+            transactions = [];
+
+        }
+
+    }
+
+    catch (error) {
+
+        console.log("Corrupted Local Storage found.");
+
+        transactions = [];
+
+        saveTransactions();
+
+    }
+
+    validateTransactions();
+
+    migrateOldTransactions();
+
+    sortTransactions();
+
+    renderTransactions();
+
+    showEmptyMessage();
+
+}
+
+window.onload = function () {
+
+    initializeApp();
+
 };
+
+console.log("💎 Monexa Loaded Successfully");
