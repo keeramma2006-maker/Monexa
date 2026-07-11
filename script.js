@@ -1,185 +1,277 @@
+let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+
 let balance = 0;
 let totalIncome = 0;
 let totalExpense = 0;
 
-function addTransaction() {
+const months = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+];
 
-    const reason = document.getElementById("reason").value.trim();
-    const amount = Number(document.getElementById("amount").value);
-    const type = document.getElementById("type").value;
-
-    if (reason === "" || amount <= 0) {
-        alert("Please enter valid details.");
-        return;
-    }
-
-    addNewTransaction(reason, amount, type);
-
-    document.getElementById("reason").value = "";
-    document.getElementById("amount").value = "";
+function saveTransactions() {
+    localStorage.setItem("transactions", JSON.stringify(transactions));
 }
 
-function addNewTransaction(reason, amount, type) {
+function updateDashboard() {
 
-    if(type==="income"){
-        balance += amount;
-        totalIncome += amount;
+    balance = 0;
+    totalIncome = 0;
+    totalExpense = 0;
+
+    transactions.forEach(t => {
+
+        if (t.type === "income") {
+            balance += Number(t.amount);
+            totalIncome += Number(t.amount);
+        } else {
+            balance -= Number(t.amount);
+            totalExpense += Number(t.amount);
+        }
+
+    });
+
+    document.getElementById("balance").innerHTML =
+        "₹" + balance.toLocaleString("en-IN");
+
+    document.getElementById("income").innerHTML =
+        "₹" + totalIncome.toLocaleString("en-IN");
+
+    document.getElementById("expense").innerHTML =
+        "₹" + totalExpense.toLocaleString("en-IN");
+
+}
+
+function addTransaction() {
+
+    const reason =
+        document.getElementById("reason").value.trim();
+
+    const amount =
+        Number(document.getElementById("amount").value);
+
+    const type =
+        document.getElementById("type").value;
+
+    if (reason === "" || amount <= 0) {
+
+        alert("Please enter valid details.");
+
+        return;
+
     }
-    else{
-        balance -= amount;
-        totalExpense += amount;
-    }
+
+    transactions.push({
+
+        id: Date.now(),
+
+        reason: reason,
+
+        amount: amount,
+
+        type: type,
+
+        date: new Date().toISOString()
+
+    });
+
+    saveTransactions();
+
+    renderTransactions();
+
+    document.getElementById("reason").value = "";
+
+    document.getElementById("amount").value = "";
+
+}
+
+function renderTransactions() {
+
+    const history =
+        document.getElementById("history");
+
+    history.innerHTML = "";
 
     updateDashboard();
 
-    const now = new Date();
+    const grouped = {};
 
-    const months=[
-        "January","February","March","April","May","June",
-        "July","August","September","October","November","December"
-    ];
+    transactions.forEach(transaction => {
 
-    const monthYear=months[now.getMonth()]+" "+now.getFullYear();
+        const d = new Date(transaction.date);
 
-    let monthSection=document.getElementById(monthYear);
+        const monthYear =
+            months[d.getMonth()] +
+            " " +
+            d.getFullYear();
 
-    if(!monthSection){
+        if (!grouped[monthYear]) {
 
-        monthSection=document.createElement("div");
+            grouped[monthYear] = [];
 
-        monthSection.id=monthYear;
+        }
 
-        monthSection.innerHTML=`
-            <h3 class="month-heading">${monthYear}</h3>
-            <ul class="month-list"></ul>
-        `;
+        grouped[monthYear].push(transaction);
 
-        document.getElementById("history").prepend(monthSection);
-
-    }
-
-    const li=document.createElement("li");
-
-    li.className="transaction "+type;
-
-    li.dataset.amount=amount;
-    li.dataset.type=type;
-
-    const date=now.toLocaleDateString("en-IN",{
-        day:"2-digit",
-        month:"short",
-        year:"numeric"
     });
 
-    const time=now.toLocaleTimeString("en-IN",{
-        hour:"2-digit",
-        minute:"2-digit"
+    const keys = Object.keys(grouped);
+
+    keys.sort((a, b) => {
+
+        const da = new Date(grouped[a][0].date);
+
+        const db = new Date(grouped[b][0].date);
+
+        return db - da;
+
     });
 
-    const sign=type==="income"?"+":"-";
+    keys.forEach(month => {
 
-    li.innerHTML=`
+        const section =
+            document.createElement("div");
 
-    <div class="left">
+        section.innerHTML =
+            `<h3 class="month-heading">${month}</h3>`;
 
-        <span class="reason">${reason}</span>
+        const ul =
+            document.createElement("ul");
 
-        <span class="datetime">${date} • ${time}</span>
+        ul.className = "month-list";
 
-    </div>
+        grouped[month]
 
-    <div class="right">
+        .sort((a, b) =>
+            new Date(b.date) -
+            new Date(a.date)
+        )
 
-        <span class="amount">${sign} ₹${amount.toLocaleString("en-IN")}</span>
+        .forEach(transaction => {
 
-        <div class="buttons">
+            ul.appendChild(
+                createTransactionCard(transaction)
+            );
 
-            <button class="edit-btn" onclick="editTransaction(this)">✏️</button>
+        });
 
-            <button class="delete-btn" onclick="deleteTransaction(this)">🗑️</button>
+        section.appendChild(ul);
+
+        history.appendChild(section);
+
+    });
+
+}
+function createTransactionCard(transaction) {
+
+    const li = document.createElement("li");
+
+    li.className = "transaction " + transaction.type;
+
+    li.dataset.id = transaction.id;
+
+    const d = new Date(transaction.date);
+
+    const date = d.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+
+    const time = d.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+
+    const sign = transaction.type === "income" ? "+" : "-";
+
+    li.innerHTML = `
+        <div class="left">
+
+            <span class="reason">
+                ${transaction.reason}
+            </span>
+
+            <span class="datetime">
+                ${date} • ${time}
+            </span>
 
         </div>
 
-    </div>
+        <div class="right">
 
+            <span class="amount">
+                ${sign} ₹${Number(transaction.amount).toLocaleString("en-IN")}
+            </span>
+
+            <div class="buttons">
+
+                <button class="edit-btn"
+                    onclick="editTransaction(${transaction.id})">
+                    ✏️
+                </button>
+
+                <button class="delete-btn"
+                    onclick="deleteTransaction(${transaction.id})">
+                    🗑️
+                </button>
+
+            </div>
+
+        </div>
     `;
 
-    monthSection.querySelector(".month-list").prepend(li);
+    return li;
 
 }
 
-function updateDashboard(){
+function deleteTransaction(id) {
 
-    document.getElementById("balance").innerHTML="₹"+balance.toLocaleString("en-IN");
+    if (!confirm("Delete this transaction?")) return;
 
-    document.getElementById("income").innerHTML="₹"+totalIncome.toLocaleString("en-IN");
+    transactions = transactions.filter(t => t.id != id);
 
-    document.getElementById("expense").innerHTML="₹"+totalExpense.toLocaleString("en-IN");
+    saveTransactions();
 
-}
-
-function deleteTransaction(button){
-
-    const li=button.closest(".transaction");
-
-    const amount=Number(li.dataset.amount);
-
-    const type=li.dataset.type;
-
-    if(type==="income"){
-        balance-=amount;
-        totalIncome-=amount;
-    }
-    else{
-        balance+=amount;
-        totalExpense-=amount;
-    }
-
-    updateDashboard();
-
-    const monthList=li.parentElement;
-
-    li.remove();
-
-    if(monthList.children.length===0){
-        monthList.parentElement.remove();
-    }
+    renderTransactions();
 
 }
 
-function editTransaction(button){
+function editTransaction(id) {
 
-    const li=button.closest(".transaction");
+    const transaction = transactions.find(t => t.id == id);
 
-    const amount=Number(li.dataset.amount);
+    if (!transaction) return;
 
-    const type=li.dataset.type;
+    document.getElementById("reason").value =
+        transaction.reason;
 
-    const reason=li.querySelector(".reason").innerText;
+    document.getElementById("amount").value =
+        transaction.amount;
 
-    if(type==="income"){
-        balance-=amount;
-        totalIncome-=amount;
-    }
-    else{
-        balance+=amount;
-        totalExpense-=amount;
-    }
+    document.getElementById("type").value =
+        transaction.type;
 
-    updateDashboard();
+    transactions = transactions.filter(t => t.id != id);
 
-    document.getElementById("reason").value=reason;
+    saveTransactions();
 
-    document.getElementById("amount").value=amount;
-
-    document.getElementById("type").value=type;
-
-    const monthList=li.parentElement;
-
-    li.remove();
-
-    if(monthList.children.length===0){
-        monthList.parentElement.remove();
-    }
+    renderTransactions();
 
 }
+
+window.onload = function () {
+
+    renderTransactions();
+
+};
